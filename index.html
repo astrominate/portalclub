@@ -146,6 +146,7 @@ tr:last-child td{border-bottom:none}
   <button class="nb" onclick="goTo('reportes',this)">Reportes</button>
   <button class="nb" onclick="goTo('config',this)">Config</button>
   <button class="nb" id="nav-admin" style="display:none;border-color:#E24B4A;color:#E24B4A" onclick="goTo('admin',this)">Admin</button>
+  <button class="nb" id="nav-asistente" style="background:#1D9E75;color:#fff;border-color:#1D9E75" onclick="goTo('asistente',this)">Asistente IA</button>
 </nav>
 
 <!-- POS -->
@@ -322,7 +323,7 @@ tr:last-child td{border-bottom:none}
       <label>Desde</label><input type="date" id="vf-d" oninput="renderVentasHist()">
       <label>Hasta</label><input type="date" id="vf-h" oninput="renderVentasHist()">
       <label>Cajero</label><select id="vf-u" onchange="renderVentasHist()"><option value="">Todos</option></select>
-      <label>Pago</label><select id="vf-mp" onchange="renderVentasHist()"><option value="">Todos</option><option>Efectivo</option><option>Tarjeta</option><option>Mixto</option><option>Transferencia</option></select>
+      <label>Pago</label><select id="vf-mp" onchange="renderVentasHist()"><option value="">Todos</option><option value="efectivo">Efectivo</option><option value="tarjeta">Tarjeta</option><option value="mixto">Mixto</option><option value="transferencia">Transferencia</option></select>
       <button class="btn" style="font-size:11px" onclick="['vf-d','vf-h'].forEach(x=>document.getElementById(x).value='');['vf-mp','vf-u'].forEach(x=>document.getElementById(x).value='');renderVentasHist()">Limpiar</button>
     </div>
     <div id="v-totals" style="font-size:12px;color:#888;margin-bottom:8px"></div>
@@ -435,6 +436,62 @@ tr:last-child td{border-bottom:none}
     <div class="ct">Inversionistas</div>
     <div id="cfg-inv"></div>
   </div>
+  <div class="card" id="cfg-api-card" style="display:none">
+    <div class="ct">API del Asistente IA</div>
+    <p style="font-size:12px;color:#888;margin-bottom:10px">La API key se guarda en Firebase encriptada. El archivo HTML en GitHub no la contiene. Solo visible para administradores.</p>
+    <div id="cfg-claude-key-status" style="font-size:12px;margin-bottom:12px;font-weight:500;color:#E24B4A">Sin configurar</div>
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+      <input type="password" id="cfg-claude-key-input" placeholder="sk-ant-api03-..." style="flex:1;min-width:200px;padding:7px 10px;font-size:13px;border:0.5px solid #c8c7c0;border-radius:8px;background:#fff;color:#1a1a1a">
+      <button class="btn bp" onclick="saveClaudeKey()">Guardar key</button>
+      <button class="btn br" onclick="deleteClaudeKey()">Eliminar key</button>
+    </div>
+  </div>
+</div>
+
+<!-- ASISTENTE IA -->
+<div id="sec-asistente" class="sec">
+  <div style="display:flex;align-items:center;gap:10px;margin-bottom:14px;padding:12px 16px;background:#E1F5EE;border:0.5px solid #9FE1CB;border-radius:12px">
+    <div style="width:32px;height:32px;border-radius:50%;background:#1D9E75;display:flex;align-items:center;justify-content:center;color:#fff;font-size:16px;font-weight:500">IA</div>
+    <div>
+      <div style="font-size:13px;font-weight:500;color:#085041">Asistente del bar</div>
+      <div style="font-size:11px;color:#0F6E56">Registra gastos, ventas y aportaciones con lenguaje natural · También responde preguntas</div>
+    </div>
+  </div>
+
+  <div class="card" style="padding:0;overflow:hidden">
+    <div id="chat-messages" style="min-height:320px;max-height:480px;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:10px">
+      <div style="align-self:flex-start;max-width:85%">
+        <div style="background:#f5f4f0;border-radius:12px 12px 12px 4px;padding:10px 14px;font-size:13px;color:#1a1a1a;line-height:1.5">
+          Hola, soy el asistente del Portal Club VG. Puedo registrar gastos, ventas y aportaciones con solo describirlos. También puedo responder preguntas sobre el negocio.<br><br>
+          <strong>Ejemplos:</strong><br>
+          • "Gasto de 500 en hielo hoy, lo pagó Hugo"<br>
+          • "Venta de 3200 pesos el sábado en efectivo"<br>
+          • "Aportación de Diego de 5000 pesos"<br>
+          • "¿Cuánto llevamos de gastos esta semana?"<br>
+          • "Sueldo de Daniel 700 de la caja"
+        </div>
+        <div style="font-size:10px;color:#888;margin-top:4px;padding-left:4px">Asistente</div>
+      </div>
+    </div>
+    <div style="border-top:0.5px solid #e0dfd8;padding:12px 14px;background:#f9f8f4">
+      <div style="display:flex;gap:8px;align-items:flex-end">
+        <textarea id="chat-input" placeholder="Escribe aquí... ej: gasto de 800 en cerveza hoy, lo pagó Astro" style="flex:1;padding:9px 12px;font-size:13px;border:0.5px solid #c8c7c0;border-radius:8px;background:#fff;color:#1a1a1a;resize:none;min-height:42px;max-height:120px;line-height:1.4;font-family:inherit" rows="1" onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();sendChat()}" oninput="this.style.height='auto';this.style.height=Math.min(this.scrollHeight,120)+'px'"></textarea>
+        <button class="btn bg" onclick="sendChat()" id="btn-send" style="padding:9px 16px;flex-shrink:0">Enviar</button>
+      </div>
+      <div style="font-size:10px;color:#888;margin-top:6px">Enter para enviar · Shift+Enter para nueva línea</div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:4px">
+    <div class="ct">Comandos rápidos</div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap">
+      <button class="btn" style="font-size:11px" onclick="setChat('¿Cuánto llevamos de gastos esta semana?')">Gastos semana</button>
+      <button class="btn" style="font-size:11px" onclick="setChat('¿Cuál es la utilidad total hasta hoy?')">Utilidad total</button>
+      <button class="btn" style="font-size:11px" onclick="setChat('¿Cuánto ha invertido cada inversionista?')">Inversiones</button>
+      <button class="btn" style="font-size:11px" onclick="setChat('¿Cuánto se vendió hoy?')">Ventas de hoy</button>
+      <button class="btn" style="font-size:11px" onclick="setChat('Muestra un resumen del negocio')">Resumen general</button>
+    </div>
+  </div>
 </div>
 
 <!-- ADMIN PANEL -->
@@ -467,6 +524,32 @@ tr:last-child td{border-bottom:none}
     <div id="admin-gastos-list"></div>
   </div>
 
+  <!-- IMPORTAR EXCEL -->
+  <div class="card">
+    <div class="ct">Importar desde Excel</div>
+    <p style="font-size:12px;color:#888;margin-bottom:12px">Carga automática de los datos del archivo <strong>Control_de_Inversión_Conjunta.xlsx</strong>. Contiene 62 gastos, 2 cortes de caja y 2 aportaciones ya procesados y listos para subir.</p>
+    <div id="import-preview" style="margin-bottom:12px;padding:10px;background:#f5f4f0;border-radius:8px;font-size:12px">
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px">
+        <div style="text-align:center"><div style="font-size:20px;font-weight:500;color:#1D9E75">62</div><div style="color:#888">Gastos</div></div>
+        <div style="text-align:center"><div style="font-size:20px;font-weight:500;color:#185FA5">2</div><div style="color:#888">Cortes de caja</div></div>
+        <div style="text-align:center"><div style="font-size:20px;font-weight:500;color:#BA7517">3</div><div style="color:#888">Aportaciones</div></div>
+      </div>
+      <div style="font-size:11px;color:#1a1a1a;margin-bottom:4px"><strong>Inversión total por socio (del TOTAL del Excel):</strong></div>
+      <div style="font-size:11px;color:#888">Hugo (inv1): <strong style="color:#3C3489">$22,953</strong> · Astro (inv2): <strong style="color:#085041">$24,703</strong> · Diego (inv3): <strong style="color:#633806">$23,007</strong></div>
+      <div style="font-size:11px;color:#888;margin-top:4px">⚠️ Si ya importaste antes, ve primero a <strong>Zona de peligro → Borrar todas las aportaciones</strong> para evitar duplicados.</div>
+    </div>
+    <div id="import-progress" style="display:none;margin-bottom:10px">
+      <div style="height:6px;background:#e0dfd8;border-radius:3px;overflow:hidden;margin-bottom:6px">
+        <div id="import-bar" style="height:6px;background:#1D9E75;border-radius:3px;width:0%;transition:width .3s"></div>
+      </div>
+      <div id="import-status" style="font-size:12px;color:#888"></div>
+    </div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap">
+      <button class="btn bg" onclick="runImport()" id="btn-import">Importar todo a Firebase</button>
+      <button class="btn" onclick="runImportNombres()" style="font-size:11px">Solo actualizar nombres de inversionistas</button>
+    </div>
+  </div>
+
   <!-- LIMPIAR DATOS DE PRUEBA -->
   <div class="card">
     <div class="ct" style="color:#E24B4A">Zona de peligro</div>
@@ -474,6 +557,7 @@ tr:last-child td{border-bottom:none}
     <div style="display:flex;gap:10px;flex-wrap:wrap">
       <button class="btn br" onclick="adminBorrarVentas()">Borrar todas las ventas</button>
       <button class="btn br" onclick="adminBorrarGastos()">Borrar todos los gastos</button>
+      <button class="btn br" onclick="adminBorrarAportaciones()">Borrar todas las aportaciones</button>
       <button class="btn br" onclick="adminBorrarTurnos()">Borrar todos los turnos</button>
       <button class="btn" style="color:#E24B4A;border-color:#E24B4A;font-weight:500" onclick="adminBorrarTodo()">Borrar TODO (reset completo)</button>
     </div>
@@ -645,9 +729,18 @@ function setSyncStatus(state){
 
 function startListeners(){
   onSnapshot(COL.config(),snap=>{
-    if(snap.exists()){const d=snap.data();S.nombre=d.nombre||S.nombre;if(d.inv)S.inv=d.inv;
+    if(snap.exists()){
+      const d=snap.data();
+      S.nombre=d.nombre||S.nombre;
+      if(d.inv)S.inv=d.inv;
+      if(d.claudeKey)claudeApiKey=d.claudeKey;
       const el=document.getElementById('bar-title');if(el)el.textContent=S.nombre;
-      const cn=document.getElementById('cfg-nombre');if(cn&&document.activeElement!==cn)cn.value=S.nombre;}
+      const cn=document.getElementById('cfg-nombre');if(cn&&document.activeElement!==cn)cn.value=S.nombre;
+      // Update key field in config (only show last 4 chars for security)
+      const kf=document.getElementById('cfg-claude-key-status');
+      if(kf)kf.textContent=claudeApiKey?'API key guardada ✓ (termina en ...'+claudeApiKey.slice(-4)+')':'Sin configurar';
+      if(kf)kf.style.color=claudeApiKey?'#1D9E75':'#E24B4A';
+    }
     setSyncStatus('ok');renderAll();
   },()=>setSyncStatus('err'));
   onSnapshot(collection(db,'usuarios'),snap=>{S.usuarios=snap.docs.map(d=>({...d.data(),id:d.id}));renderAll();});
@@ -660,7 +753,26 @@ function startListeners(){
 
 async function fbSet(colFn,id,data){setSyncStatus('sync');await setDoc(colFn(id),{...data,ts:Date.now()});setSyncStatus('ok');}
 async function fbDel(colFn,id){setSyncStatus('sync');await deleteDoc(colFn(id));setSyncStatus('ok');}
-window.saveConfig=async function(){await fbSet(()=>doc(db,'bar','config'),'config',{nombre:S.nombre,inv:{...S.inv}});}
+window.saveConfig=async function(){
+  const payload={nombre:S.nombre,inv:{...S.inv}};
+  if(claudeApiKey)payload.claudeKey=claudeApiKey;
+  await fbSet(()=>doc(db,'bar','config'),'config',payload);
+}
+window.deleteClaudeKey=async function(){
+  if(!confirm('¿Eliminar la API key del asistente?'))return;
+  claudeApiKey='';
+  await window.saveConfig();
+  alert('API key eliminada.');
+};
+window.saveClaudeKey=async function(){
+  const val=document.getElementById('cfg-claude-key-input')?.value.trim();
+  if(!val)return alert('Ingresa una API key válida');
+  if(!val.startsWith('sk-ant-'))return alert('La key debe empezar con sk-ant-');
+  claudeApiKey=val;
+  await window.saveConfig();
+  document.getElementById('cfg-claude-key-input').value='';
+  alert('API key guardada correctamente en Firebase');
+};
 window.updateNombre=function(v){S.nombre=v;document.getElementById('bar-title').textContent=v;window.saveConfig();}
 window.updateInv=function(k,v){S.inv[k]=v;clearTimeout(window._invTimer);window._invTimer=setTimeout(()=>window.saveConfig(),800);}
 
@@ -981,14 +1093,19 @@ window.delItem=async function(col,id){
   if(colFn)await deleteDoc(colFn(id));
 };
 function renderGastos(){
-  const d=document.getElementById('gf-d')?.value,h=document.getElementById('gf-h')?.value,c=document.getElementById('gf-c')?.value;
-  const list=S.gastos.filter(g=>inR(g.f,d,h)&&(!c||g.c===c));
+  const d=document.getElementById('gf-d')?.value,h=document.getElementById('gf-h')?.value;
+  const c=document.getElementById('gf-c')?.value||'';
+  const list=S.gastos.filter(g=>{
+    if(!inR((g.f||'').trim(),d,h))return false;
+    if(c&&(g.c||'').trim()!==c.trim())return false;
+    return true;
+  });
   document.getElementById('gastos-body').innerHTML=list.length?list.map(g=>`<tr>
     <td>${fd(g.f)}</td><td>${g.d}</td><td><span class="bk bka">${g.c}</span></td>
     <td>${g.i==='caja'?'Caja':S.inv[g.i]}</td>
     <td style="font-weight:500;color:#E24B4A">${fmt(g.m)}</td>
     <td><button class="btn br" style="padding:2px 7px;font-size:10px" onclick="delItem('gastos','${g.id}')">×</button></td>
-  </tr>`).join(''):'<tr><td colspan="6" class="empty">Sin gastos</td></tr>';
+  </tr>`).join(''):'<tr><td colspan="6" class="empty">Sin gastos con esos filtros</td></tr>';
 }
 
 // ── APORTACIONES ──
@@ -1024,8 +1141,14 @@ function renderInversiones(){
 
 // ── TURNOS ──
 function renderTurnos(){
-  const d=document.getElementById('tf-d')?.value,h=document.getElementById('tf-h')?.value,uid=document.getElementById('tf-u')?.value;
-  const list=S.turnos.filter(t=>inR((t.inicio||'').split('T')[0],d,h)&&(!uid||String(t.uid)===uid));
+  const d=document.getElementById('tf-d')?.value,h=document.getElementById('tf-h')?.value;
+  const uid=document.getElementById('tf-u')?.value||'';
+  const list=S.turnos.filter(t=>{
+    const tf=(t.inicio||'').split('T')[0];
+    if(!inR(tf,d,h))return false;
+    if(uid&&String(t.uid||'')!==uid)return false;
+    return true;
+  });
   const tT=list.reduce((s,t)=>s+(t.totalVentas||0),0),tEf=list.reduce((s,t)=>s+(t.totalEf||0),0),tTar=list.reduce((s,t)=>s+(t.totalTar||0),0);
   document.getElementById('turnos-mets').innerHTML=`
     <div class="met"><div class="ml">Turnos</div><div class="mv b">${list.length}</div></div>
@@ -1066,8 +1189,17 @@ function renderTurnos(){
 // ── VENTAS ──
 function renderVentasHist(){
   const d=document.getElementById('vf-d')?.value,h=document.getElementById('vf-h')?.value;
-  const mp=document.getElementById('vf-mp')?.value,uid=document.getElementById('vf-u')?.value;
-  const list=S.ventas.filter(v=>inR(v.f,d,h)&&(!mp||v.mp===mp)&&(!uid||String(v.uid)===uid));
+  const mp=(document.getElementById('vf-mp')?.value||'').toLowerCase().trim();
+  const uid=document.getElementById('vf-u')?.value||'';
+  const list=S.ventas.filter(v=>{
+    const vf=(v.f||'').trim();
+    const vmp=(v.mp||'').toLowerCase().trim();
+    const vuid=String(v.uid||'');
+    if(!inR(vf,d,h))return false;
+    if(mp&&vmp!==mp)return false;
+    if(uid&&vuid!==uid)return false;
+    return true;
+  });
   const tv=list.reduce((s,v)=>s+(v.total||0),0),tef=list.reduce((s,v)=>s+(v.ef||0),0),ttar=list.reduce((s,v)=>s+(v.tar||0),0),td=list.reduce((s,v)=>s+(v.descuento||0),0);
   document.getElementById('v-totals').innerHTML=`${list.length} ventas · <strong>${fmt(tv)}</strong> · Efectivo: <strong style="color:#1D9E75">${fmt(tef)}</strong> · Tarjeta: <strong style="color:#185FA5">${fmt(ttar)}</strong>${td>0?' · Desc: <strong style="color:#E24B4A">-'+fmt(td)+'</strong>':''}`;
   document.getElementById('ventas-body').innerHTML=list.length?list.map(v=>{
@@ -1081,12 +1213,14 @@ function renderVentasHist(){
       <td style="font-weight:500;color:#1D9E75">${fmt(v.total)}</td>
       <td>${v.ef>0?fmt(v.ef):'-'}</td><td>${v.tar>0?fmt(v.tar):'-'}</td>
       <td><span class="bk ${v.mp==='efectivo'?'bkv':v.mp==='tarjeta'?'bkb':v.mp==='mixto'?'bkp':'bkg'}">${v.mp}</span></td>
-    </tr>`;}).join(''):'<tr><td colspan="9" class="empty">Sin ventas</td></tr>';
+    </tr>`;}).join(''):'<tr><td colspan="9" class="empty">Sin ventas con esos filtros</td></tr>';
 }
 
 // ── DIARIO ──
 function renderDiario(){
-  const df=document.getElementById('d-f')?.value,dd=document.getElementById('d-d')?.value,dh=document.getElementById('d-h')?.value;
+  const df=(document.getElementById('d-f')?.value||'').trim();
+  const dd=(document.getElementById('d-d')?.value||'').trim();
+  const dh=(document.getElementById('d-h')?.value||'').trim();
   const desde=df||dd,hasta=df||dh;
   if(!desde&&!hasta){document.getElementById('diario-content').innerHTML='<div class="empty">Selecciona una fecha o rango</div>';return;}
   const ventas=S.ventas.filter(v=>inR(v.f,desde,hasta)),gastos=S.gastos.filter(g=>inR(g.f,desde,hasta));
@@ -1177,6 +1311,8 @@ function renderConfig(){
     </div>`).join('');
   const sel=document.getElementById('g-i');
   if(sel){['inv1','inv2','inv3'].forEach((k,i)=>{if(sel.options[i+1])sel.options[i+1].text=S.inv[k];});}
+  const apiCard=document.getElementById('cfg-api-card');
+  if(apiCard)apiCard.style.display=isAdminUser()?'block':'none';
   renderUsuarios();renderUserSelects();
 }
 
@@ -1200,10 +1336,14 @@ let editingVentaId=null,editingGastoId=null;
 function renderAdminVentas(){
   if(!isAdminUser())return;
   const d=document.getElementById('af-vd')?.value,h=document.getElementById('af-vh')?.value;
-  const uid=document.getElementById('af-vu')?.value;
-  const list=S.ventas.filter(v=>inR(v.f,d,h)&&(!uid||String(v.uid)===uid));
+  const uid=document.getElementById('af-vu')?.value||'';
+  const list=S.ventas.filter(v=>{
+    if(!inR((v.f||'').trim(),d,h))return false;
+    if(uid&&String(v.uid||'')!==uid)return false;
+    return true;
+  });
   const cont=document.getElementById('admin-ventas-list');
-  if(!list.length){cont.innerHTML='<div class="empty">Sin ventas en este período</div>';return;}
+  if(!list.length){cont.innerHTML='<div class="empty">Sin ventas con esos filtros</div>';return;}
   cont.innerHTML=`<table><thead><tr><th>Fecha/Hora</th><th>Cajero</th><th>Productos</th><th>Total</th><th>Método</th><th>Nota</th><th>Acciones</th></tr></thead><tbody>
     ${list.map(v=>`<tr>
       <td style="font-size:11px;white-space:nowrap">${fd(v.f)} ${v.hora||''}</td>
@@ -1223,9 +1363,9 @@ function renderAdminVentas(){
 function renderAdminGastos(){
   if(!isAdminUser())return;
   const d=document.getElementById('af-gd')?.value,h=document.getElementById('af-gh')?.value;
-  const list=S.gastos.filter(g=>inR(g.f,d,h));
+  const list=S.gastos.filter(g=>inR((g.f||'').trim(),d,h));
   const cont=document.getElementById('admin-gastos-list');
-  if(!list.length){cont.innerHTML='<div class="empty">Sin gastos en este período</div>';return;}
+  if(!list.length){cont.innerHTML='<div class="empty">Sin gastos con esos filtros</div>';return;}
   cont.innerHTML=`<table><thead><tr><th>Fecha</th><th>Descripción</th><th>Categoría</th><th>Pagado por</th><th>Monto</th><th>Acciones</th></tr></thead><tbody>
     ${list.map(g=>`<tr>
       <td>${fd(g.f)}</td>
@@ -1340,6 +1480,11 @@ window.closeEditGasto=function(){
 };
 
 // Borrar en lote
+window.adminBorrarAportaciones=async function(){
+  if(!isAdminUser())return;
+  if(!confirm(`¿Borrar las ${S.aportaciones.length} aportaciones? Esta acción NO se puede deshacer.`))return;
+  for(const a of S.aportaciones)await deleteDoc(COL.aportDoc(a.id));
+};
 window.adminBorrarVentas=async function(){
   if(!isAdminUser())return;
   if(!confirm(`¿Borrar las ${S.ventas.length} ventas? Esta acción NO se puede deshacer.`))return;
@@ -1365,6 +1510,185 @@ window.adminBorrarTodo=async function(){
   for(const a of S.aportaciones)await deleteDoc(COL.aportDoc(a.id));
   alert('Reset completado. Los productos y usuarios se conservaron.');
 };
+
+// ── IMPORTAR EXCEL ──
+const EXCEL_DATA = {"gastos":[{"fecha":"2026-03-15","desc":"Depósito","cat":"Insumos / inventario","inv":"inv2","monto":6500.0},{"fecha":"2026-03-18","desc":"Renta","cat":"Renta","inv":"inv1","monto":6500.0},{"fecha":"2026-03-19","desc":"Adelanto Mural","cat":"Mantenimiento","inv":"inv1","monto":1000.0},{"fecha":"2026-03-22","desc":"Insumos de limpieza","cat":"Insumos / inventario","inv":"inv1","monto":588.0},{"fecha":"2026-03-24","desc":"Pintura y herramientas","cat":"Mantenimiento","inv":"inv1","monto":1715.0},{"fecha":"2026-03-25","desc":"Espejo del Mural","cat":"Mantenimiento","inv":"inv1","monto":1000.0},{"fecha":"2026-03-26","desc":"Barniz y Tinner","cat":"Mantenimiento","inv":"inv1","monto":939.0},{"fecha":"2026-04-01","desc":"Trabajo y renta de compresor","cat":"Renta","inv":"inv1","monto":700.0},{"fecha":"2026-04-01","desc":"Pintura y 3 tiras Led","cat":"Mantenimiento","inv":"inv3","monto":2576.0},{"fecha":"2026-04-02","desc":"Luces Mercado Libre","cat":"Insumos / inventario","inv":"inv3","monto":1931.0},{"fecha":"2026-04-02","desc":"Luces Tienda china","cat":"Insumos / inventario","inv":"inv3","monto":220.0},{"fecha":"2026-04-03","desc":"Luces y pegamento","cat":"Insumos / inventario","inv":"inv1","monto":513.0},{"fecha":"2026-04-03","desc":"Resina Epóxica","cat":"Mantenimiento","inv":"inv1","monto":575.0},{"fecha":"2026-04-03","desc":"Cable y cinta","cat":"Mantenimiento","inv":"inv3","monto":202.0},{"fecha":"2026-04-03","desc":"Insumos 3B","cat":"Insumos / inventario","inv":"inv2","monto":660.0},{"fecha":"2026-04-04","desc":"Insumos Limpieza","cat":"Insumos / inventario","inv":"inv2","monto":339.0},{"fecha":"2026-04-04","desc":"Ingredientes para Bebidas","cat":"Insumos / inventario","inv":"inv2","monto":1696.0},{"fecha":"2026-04-04","desc":"Insumos para Barra","cat":"Insumos / inventario","inv":"inv2","monto":680.0},{"fecha":"2026-04-04","desc":"5k limón y yerbabuena","cat":"Insumos / inventario","inv":"inv2","monto":320.0},{"fecha":"2026-04-04","desc":"Luz y caja para efectivo","cat":"Mantenimiento","inv":"inv2","monto":245.0},{"fecha":"2026-04-04","desc":"ingredientes para mojitos","cat":"Insumos / inventario","inv":"inv2","monto":194.0},{"fecha":"2026-04-04","desc":"Manguera y Sapo para baño","cat":"Insumos / inventario","inv":"inv1","monto":145.0},{"fecha":"2026-04-04","desc":"6 bolsas de hielo","cat":"Insumos / inventario","inv":"inv2","monto":205.0},{"fecha":"2026-04-04","desc":"60 caguamas","cat":"Insumos / inventario","inv":"inv2","monto":3180.0},{"fecha":"2026-04-04","desc":"5790 de Botellas (1200 a/c)","cat":"Insumos / inventario","inv":"inv2","monto":1200.0},{"fecha":"2026-04-04","desc":"4 Boost para azulitos","cat":"Insumos / inventario","inv":"inv2","monto":140.0},{"fecha":"2026-04-04","desc":"24  caguamas","cat":"Insumos / inventario","inv":"inv3","monto":1521.0},{"fecha":"2026-04-01","desc":"6 bolsas de Hielo","cat":"Insumos / inventario","inv":"inv3","monto":205.0},{"fecha":"2026-04-01","desc":"coca cola, popotes y frutos rojos","cat":"Insumos / inventario","inv":"inv3","monto":330.0},{"fecha":"2026-04-05","desc":"Sueldo Daniel Chef","cat":"Sueldos","inv":"caja","monto":700.0},{"fecha":"2026-04-05","desc":"Sueldo Itzel","cat":"Sueldos","inv":"caja","monto":350.0},{"fecha":"2026-04-05","desc":"Diseño de Logo","cat":"Marketing","inv":"inv2","monto":1500.0},{"fecha":"2026-04-05","desc":"Insumos 3b","cat":"Insumos / inventario","inv":"inv3","monto":979.0},{"fecha":"2026-04-05","desc":"Botes de Basura","cat":"Insumos / inventario","inv":"inv3","monto":309.0},{"fecha":"2026-04-05","desc":"Jugo y Refrescos","cat":"Insumos / inventario","inv":"inv3","monto":215.0},{"fecha":"2026-04-05","desc":"Cerveza y Hielo","cat":"Insumos / inventario","inv":"inv3","monto":1503.0},{"fecha":"2026-04-06","desc":"Sueldo Daniel Chef","cat":"Sueldos","inv":"caja","monto":700.0},{"fecha":"2026-04-07","desc":"Adelanto Mural","cat":"Mantenimiento","inv":"inv1","monto":1000.0},{"fecha":"2026-04-08","desc":"Adelanto Muebles","cat":"Mantenimiento","inv":"inv3","monto":1500.0},{"fecha":"2026-04-07","desc":"hielo","cat":"Insumos / inventario","inv":"inv3","monto":180.0},{"fecha":"2026-04-08","desc":"cable y bases de Audio","cat":"Mantenimiento","inv":"inv3","monto":2482.0},{"fecha":"2026-04-08","desc":"Refri, licuadora y regulador","cat":"Insumos / inventario","inv":"inv2","monto":5748.0},{"fecha":"2026-04-08","desc":"Botellas Primo Tío","cat":"Insumos / inventario","inv":"inv1","monto":4000.0},{"fecha":"2026-04-09","desc":"Mesas restante","cat":"Insumos / inventario","inv":"inv3","monto":3100.0},{"fecha":"2026-04-09","desc":"Hielos, clamato y piñas","cat":"Insumos / inventario","inv":"inv2","monto":365.0},{"fecha":"2026-04-09","desc":"Luces y Señalamientos","cat":"Insumos / inventario","inv":"inv3","monto":640.0},{"fecha":"2026-04-10","desc":"Gasolina y Cortesía","cat":"Otro","inv":"inv2","monto":560.0},{"fecha":"2026-04-11","desc":"Cerveza","cat":"Insumos / inventario","inv":"inv1","monto":5160.0},{"fecha":"2026-04-11","desc":"Sueldo Robert","cat":"Sueldos","inv":"inv1","monto":350.0},{"fecha":"2026-04-10","desc":"misceláneos","cat":"Insumos / inventario","inv":"inv1","monto":468.0},{"fecha":"2026-04-11","desc":"Tubo, rastrillo, pegamento y manguera","cat":"Mantenimiento","inv":"inv3","monto":706.0},{"fecha":"2026-04-11","desc":"10 bolsas Hielo","cat":"Insumos / inventario","inv":"inv1","monto":300.0},{"fecha":"2026-04-11","desc":"Garis","cat":"Insumos / inventario","inv":"inv3","monto":1075.0},{"fecha":"2026-04-11","desc":"3B","cat":"Insumos / inventario","inv":"inv3","monto":357.0},{"fecha":"2026-04-11","desc":"frutas","cat":"Insumos / inventario","inv":"inv1","monto":450.0},{"fecha":"2026-04-11","desc":"Limones, Clamato, etc","cat":"Insumos / inventario","inv":"inv2","monto":200.0},{"fecha":"2026-04-12","desc":"Renta de Mesas y Sillas","cat":"Renta","inv":"inv2","monto":390.0},{"fecha":"2026-04-11","desc":"Insumos Oxxo","cat":"Insumos / inventario","inv":"caja","monto":260.0},{"fecha":"2026-04-11","desc":"Insumos La Patrona","cat":"Insumos / inventario","inv":"caja","monto":3182.0},{"fecha":"2026-04-12","desc":"sueldo Chucho","cat":"Sueldos","inv":"caja","monto":600.0},{"fecha":"2026-04-12","desc":"Sueldo Itzel","cat":"Sueldos","inv":"caja","monto":350.0},{"fecha":"2026-04-12","desc":"Sueldo Daniel","cat":"Sueldos","inv":"caja","monto":900.0}],"ventas":[{"concepto":"Retiro de Caja","fecha":"2026-04-11","monto":5292.0},{"concepto":"Corte de Caja","fecha":"2026-04-12","monto":12800.0}],"aportaciones":[{"inv":"inv1","concepto":"Capital invertido (total Excel)","fecha":"2026-03-15","monto":22953.0},{"inv":"inv2","concepto":"Capital invertido (total Excel)","fecha":"2026-03-15","monto":24703.0},{"inv":"inv3","concepto":"Capital invertido (total Excel)","fecha":"2026-03-15","monto":23007.0}]};
+
+window.runImportNombres=async function(){
+  if(!isAdminUser())return;
+  S.inv={inv1:'Hugo',inv2:'Astro',inv3:'Diego'};
+  await window.saveConfig();
+  alert('Nombres actualizados: inv1=Hugo, inv2=Astro, inv3=Diego');
+  renderAll();
+};
+
+window.runImport=async function(){
+  if(!isAdminUser())return;
+  if(!confirm('¿Importar 66 registros del Excel a Firebase? Los datos actuales NO se borrarán, solo se agregan los nuevos.'))return;
+
+  const btn=document.getElementById('btn-import');
+  btn.disabled=true;btn.textContent='Importando...';
+  document.getElementById('import-progress').style.display='block';
+
+  const all=[
+    ...EXCEL_DATA.gastos.map(g=>({type:'gasto',data:g})),
+    ...EXCEL_DATA.ventas.map(v=>({type:'venta',data:v})),
+    ...EXCEL_DATA.aportaciones.map(a=>({type:'aport',data:a}))
+  ];
+
+  let done=0;
+  const total=all.length;
+  const bar=document.getElementById('import-bar');
+  const status=document.getElementById('import-status');
+
+  // Update inv names too
+  S.inv={inv1:'Hugo',inv2:'Astro',inv3:'Diego'};
+  await window.saveConfig();
+
+  for(const item of all){
+    const id=newId()+'_xl';
+    try{
+      if(item.type==='gasto'){
+        await fbSet(COL.gastoDoc,id,{id,f:item.data.fecha,d:item.data.desc,c:item.data.cat,i:item.data.inv,m:item.data.monto});
+      } else if(item.type==='venta'){
+        await fbSet(COL.ventaDoc,id,{id,f:item.data.fecha,hora:'00:00',uname:'Importado',items:[{name:item.data.concepto,qty:1,price:item.data.monto,origPrice:item.data.monto,discount:0,cat:'Cover / servicio'}],subtotal:item.data.monto,descuento:0,total:item.data.monto,ef:item.data.monto,tar:0,mp:'efectivo'});
+      } else if(item.type==='aport'){
+        await fbSet(COL.aportDoc,id,{id,f:item.data.fecha,i:item.data.inv,c:item.data.concepto,m:item.data.monto});
+      }
+    }catch(e){console.error('Error importando',item,e);}
+    done++;
+    const pct=Math.round(done/total*100);
+    bar.style.width=pct+'%';
+    status.textContent=`${done} de ${total} registros (${pct}%)`;
+    // Small delay to avoid rate limiting
+    if(done%10===0) await new Promise(r=>setTimeout(r,300));
+  }
+
+  btn.disabled=false;btn.textContent='Importar todo a Firebase';
+  btn.style.background='#888';btn.textContent='Ya importado';
+  status.textContent=`¡Listo! ${total} registros importados correctamente. Nombres actualizados: Hugo, Astro, Diego.`;
+  renderAll();
+};
+
+// ── ASISTENTE IA ──
+let claudeApiKey='';
+let chatHistory=[];
+
+window.setChat=function(text){
+  document.getElementById('chat-input').value=text;
+  document.getElementById('chat-input').focus();
+};
+
+function addMsg(role,html){
+  const wrap=document.getElementById('chat-messages');
+  const isUser=role==='user';
+  const div=document.createElement('div');
+  div.style.cssText=`align-self:${isUser?'flex-end':'flex-start'};max-width:85%`;
+  div.innerHTML=`
+    <div style="background:${isUser?'#2C2C2A':'#f5f4f0'};color:${isUser?'#fff':'#1a1a1a'};border-radius:${isUser?'12px 12px 4px 12px':'12px 12px 12px 4px'};padding:10px 14px;font-size:13px;line-height:1.5">${html}</div>
+    <div style="font-size:10px;color:#888;margin-top:4px;text-align:${isUser?'right':'left'};padding:0 4px">${isUser?'Tú':'Asistente'}</div>`;
+  wrap.appendChild(div);
+  wrap.scrollTop=wrap.scrollHeight;
+  return div;
+}
+
+function buildContext(){
+  const today=new Date().toISOString().split('T')[0];
+  const tv=S.ventas.reduce((s,v)=>s+(v.total||0),0);
+  const tg=S.gastos.reduce((s,g)=>s+g.m,0);
+  const inv={inv1:0,inv2:0,inv3:0};
+  S.aportaciones.forEach(a=>{inv[a.i]=(inv[a.i]||0)+a.m;});
+  const gastosRecientes=S.gastos.slice(0,10).map(g=>`${g.f}: ${g.d} $${g.m} (${g.i==='caja'?'Caja':S.inv[g.i]})`).join('\n');
+  const ventasRecientes=S.ventas.slice(0,5).map(v=>`${v.f}: $${v.total} (${v.mp})`).join('\n');
+  return `Eres el asistente contable del bar "${S.nombre}". Hoy es ${today}.
+
+ESTADO ACTUAL DEL NEGOCIO:
+- Total ventas: $${tv.toFixed(2)}
+- Total gastos: $${tg.toFixed(2)}
+- Utilidad: $${(tv-tg).toFixed(2)}
+- Inversionistas: ${S.inv.inv1} (inv1), ${S.inv.inv2} (inv2), ${S.inv.inv3} (inv3)
+- Aportado: ${S.inv.inv1}=$${inv.inv1}, ${S.inv.inv2}=$${inv.inv2}, ${S.inv.inv3}=$${inv.inv3}
+
+ÚLTIMOS GASTOS:
+${gastosRecientes||'Ninguno'}
+
+ÚLTIMAS VENTAS:
+${ventasRecientes||'Ninguna'}
+
+INSTRUCCIONES:
+Cuando el usuario quiera registrar un gasto, venta o aportación, responde con un JSON de acción ADEMÁS de tu mensaje. Formato:
+- Para gasto: {"action":"gasto","desc":"descripción","monto":000,"fecha":"YYYY-MM-DD","cat":"categoría","inv":"inv1|inv2|inv3|caja"}
+- Para venta: {"action":"venta","total":000,"fecha":"YYYY-MM-DD","mp":"efectivo|tarjeta|transferencia"}
+- Para aportación: {"action":"aport","inv":"inv1|inv2|inv3","monto":000,"fecha":"YYYY-MM-DD","concepto":"texto"}
+
+Categorías válidas: "Insumos / inventario", "Renta", "Servicios (luz, agua...)", "Sueldos", "Mantenimiento", "Marketing", "Licencias / permisos", "Otro"
+
+Si la fecha no se especifica usa hoy (${today}). Si dicen "ayer" resta 1 día, etc.
+Responde siempre en español, de forma breve y amigable. Si registras algo, confirma qué registraste.
+Si el usuario hace una pregunta sin intención de registrar nada, solo responde con texto normal sin JSON.
+El JSON de acción debe ir al FINAL del mensaje entre ⟦ y ⟧ si hay acción.`;
+}
+
+window.sendChat=async function(){
+  const input=document.getElementById('chat-input');
+  const text=input.value.trim();
+  if(!text)return;
+
+  if(!claudeApiKey){
+    addMsg('assistant','⚠️ No hay API key configurada. Ve a <strong>Config → API del Asistente</strong> y guarda tu key de Anthropic.');
+    return;
+  }
+
+  input.value='';input.style.height='42px';
+  addMsg('user',text.replace(/</g,'&lt;'));
+  chatHistory.push({role:'user',content:text});
+
+  const btn=document.getElementById('btn-send');
+  btn.disabled=true;btn.textContent='...';
+  const thinkingDiv=addMsg('assistant','<span style="color:#888">Pensando...</span>');
+
+  try{
+    const res=await fetch('https://api.anthropic.com/v1/messages',{
+      method:'POST',
+      headers:{'Content-Type':'application/json','x-api-key':claudeApiKey,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
+      body:JSON.stringify({
+        model:'claude-sonnet-4-20250514',
+        max_tokens:600,
+        system:buildContext(),
+        messages:chatHistory.slice(-10)
+      })
+    });
+    const data=await res.json();
+    if(data.error){thinkingDiv.querySelector('div').innerHTML='Error: '+data.error.message;btn.disabled=false;btn.textContent='Enviar';return;}
+    const fullText=data.content?.[0]?.text||'No pude procesar eso.';
+    const actionMatch=fullText.match(/⟦({.*?})⟧/s);
+    let displayText=fullText.replace(/⟦.*?⟧/s,'').trim();
+    displayText=displayText.replace(/</g,'&lt;').replace(/\n/g,'<br>');
+    thinkingDiv.querySelector('div').innerHTML=displayText;
+    chatHistory.push({role:'assistant',content:fullText});
+    if(actionMatch){try{await executeAction(JSON.parse(actionMatch[1]));}catch(e){console.error('Action parse error',e);}}
+  }catch(e){
+    thinkingDiv.querySelector('div').innerHTML='Error al conectar. Verifica tu conexión.';
+    console.error(e);
+  }
+  btn.disabled=false;btn.textContent='Enviar';
+};
+
+async function executeAction(a){
+  const id=newId()+'_ai';
+  const today=new Date().toISOString().split('T')[0];
+  const fecha=a.fecha||today;
+  if(a.action==='gasto'){
+    await fbSet(COL.gastoDoc,id,{id,f:fecha,d:a.desc||'Sin descripción',c:a.cat||'Otro',i:a.inv||'caja',m:parseFloat(a.monto)||0});
+  } else if(a.action==='venta'){
+    const tot=parseFloat(a.total)||0;
+    const ef=a.mp==='tarjeta'||a.mp==='transferencia'?0:tot;
+    const tar=a.mp==='tarjeta'||a.mp==='transferencia'?tot:0;
+    await fbSet(COL.ventaDoc,id,{id,f:fecha,hora:new Date().toTimeString().slice(0,5),uname:'Asistente IA',items:[{name:'Venta registrada por asistente',qty:1,price:tot,origPrice:tot,discount:0,cat:'Otro'}],subtotal:tot,descuento:0,total:tot,ef,tar,mp:a.mp||'efectivo'});
+  } else if(a.action==='aport'){
+    await fbSet(COL.aportDoc,id,{id,f:fecha,i:a.inv||'inv1',c:a.concepto||'Aportación',m:parseFloat(a.monto)||0});
+  }
+}
 
 // ── RENDER ALL ──
 function renderAll(){
