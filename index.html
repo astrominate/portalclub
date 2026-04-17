@@ -133,6 +133,7 @@ tr:last-child td{border-bottom:none}
   <div class="login-user-info" id="auth-user-info"></div>
   <button class="btn br" style="font-size:11px" onclick="doSignOut()">Cerrar sesión</button>
   <button class="btn" style="font-size:11px" onclick="exportCSV()">Exportar CSV</button>
+  <button class="btn bb" style="font-size:11px" id="btn-printer" onclick="connectPrinterManual()" title="Conectar impresora Bluetooth">🖨 Impresora</button>
 </div>
 
 <nav class="nav">
@@ -146,7 +147,6 @@ tr:last-child td{border-bottom:none}
   <button class="nb" onclick="goTo('reportes',this)">Reportes</button>
   <button class="nb" onclick="goTo('config',this)">Config</button>
   <button class="nb" id="nav-admin" style="display:none;border-color:#E24B4A;color:#E24B4A" onclick="goTo('admin',this)">Admin</button>
-  <button class="nb" id="nav-asistente" style="background:#1D9E75;color:#fff;border-color:#1D9E75" onclick="goTo('asistente',this)">Asistente IA</button>
 </nav>
 
 <!-- POS -->
@@ -161,6 +161,14 @@ tr:last-child td{border-bottom:none}
         </div>
         <div class="pcat" id="pos-cats"></div>
         <div class="pgrid" id="pos-grid"></div>
+        <div style="border-top:0.5px solid #e0dfd8;padding-top:10px;margin-top:4px">
+          <div style="font-size:11px;color:#888;margin-bottom:6px">O ingresa un monto personalizado</div>
+          <div style="display:flex;gap:7px;align-items:center;flex-wrap:wrap">
+            <input id="custom-name" placeholder="Descripción (opcional)" style="flex:2;min-width:120px;padding:7px 9px;font-size:13px;border:0.5px solid #c8c7c0;border-radius:8px;background:#fff;color:#1a1a1a">
+            <input id="custom-price" type="number" placeholder="Monto $" min="0.01" step="0.01" style="flex:1;min-width:90px;padding:7px 9px;font-size:13px;border:0.5px solid #c8c7c0;border-radius:8px;background:#fff;color:#1a1a1a" onkeydown="if(event.key==='Enter')addCustomAmount()">
+            <button class="btn bp" onclick="addCustomAmount()" style="font-size:12px;white-space:nowrap">+ Agregar</button>
+          </div>
+        </div>
       </div>
     </div>
     <div>
@@ -436,63 +444,10 @@ tr:last-child td{border-bottom:none}
     <div class="ct">Inversionistas</div>
     <div id="cfg-inv"></div>
   </div>
-  <div class="card" id="cfg-api-card" style="display:none">
-    <div class="ct">API del Asistente IA</div>
-    <p style="font-size:12px;color:#888;margin-bottom:10px">La API key se guarda en Firebase encriptada. El archivo HTML en GitHub no la contiene. Solo visible para administradores.</p>
-    <div id="cfg-claude-key-status" style="font-size:12px;margin-bottom:12px;font-weight:500;color:#E24B4A">Sin configurar</div>
-    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-      <input type="password" id="cfg-claude-key-input" placeholder="sk-ant-api03-..." style="flex:1;min-width:200px;padding:7px 10px;font-size:13px;border:0.5px solid #c8c7c0;border-radius:8px;background:#fff;color:#1a1a1a">
-      <button class="btn bp" onclick="saveClaudeKey()">Guardar key</button>
-      <button class="btn br" onclick="deleteClaudeKey()">Eliminar key</button>
-    </div>
-  </div>
+
 </div>
 
-<!-- ASISTENTE IA -->
-<div id="sec-asistente" class="sec">
-  <div style="display:flex;align-items:center;gap:10px;margin-bottom:14px;padding:12px 16px;background:#E1F5EE;border:0.5px solid #9FE1CB;border-radius:12px">
-    <div style="width:32px;height:32px;border-radius:50%;background:#1D9E75;display:flex;align-items:center;justify-content:center;color:#fff;font-size:16px;font-weight:500">IA</div>
-    <div>
-      <div style="font-size:13px;font-weight:500;color:#085041">Asistente del bar</div>
-      <div style="font-size:11px;color:#0F6E56">Registra gastos, ventas y aportaciones con lenguaje natural · También responde preguntas</div>
-    </div>
-  </div>
 
-  <div class="card" style="padding:0;overflow:hidden">
-    <div id="chat-messages" style="min-height:320px;max-height:480px;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:10px">
-      <div style="align-self:flex-start;max-width:85%">
-        <div style="background:#f5f4f0;border-radius:12px 12px 12px 4px;padding:10px 14px;font-size:13px;color:#1a1a1a;line-height:1.5">
-          Hola, soy el asistente del Portal Club VG. Puedo registrar gastos, ventas y aportaciones con solo describirlos. También puedo responder preguntas sobre el negocio.<br><br>
-          <strong>Ejemplos:</strong><br>
-          • "Gasto de 500 en hielo hoy, lo pagó Hugo"<br>
-          • "Venta de 3200 pesos el sábado en efectivo"<br>
-          • "Aportación de Diego de 5000 pesos"<br>
-          • "¿Cuánto llevamos de gastos esta semana?"<br>
-          • "Sueldo de Daniel 700 de la caja"
-        </div>
-        <div style="font-size:10px;color:#888;margin-top:4px;padding-left:4px">Asistente</div>
-      </div>
-    </div>
-    <div style="border-top:0.5px solid #e0dfd8;padding:12px 14px;background:#f9f8f4">
-      <div style="display:flex;gap:8px;align-items:flex-end">
-        <textarea id="chat-input" placeholder="Escribe aquí... ej: gasto de 800 en cerveza hoy, lo pagó Astro" style="flex:1;padding:9px 12px;font-size:13px;border:0.5px solid #c8c7c0;border-radius:8px;background:#fff;color:#1a1a1a;resize:none;min-height:42px;max-height:120px;line-height:1.4;font-family:inherit" rows="1" onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();sendChat()}" oninput="this.style.height='auto';this.style.height=Math.min(this.scrollHeight,120)+'px'"></textarea>
-        <button class="btn bg" onclick="sendChat()" id="btn-send" style="padding:9px 16px;flex-shrink:0">Enviar</button>
-      </div>
-      <div style="font-size:10px;color:#888;margin-top:6px">Enter para enviar · Shift+Enter para nueva línea</div>
-    </div>
-  </div>
-
-  <div class="card" style="margin-top:4px">
-    <div class="ct">Comandos rápidos</div>
-    <div style="display:flex;gap:6px;flex-wrap:wrap">
-      <button class="btn" style="font-size:11px" onclick="setChat('¿Cuánto llevamos de gastos esta semana?')">Gastos semana</button>
-      <button class="btn" style="font-size:11px" onclick="setChat('¿Cuál es la utilidad total hasta hoy?')">Utilidad total</button>
-      <button class="btn" style="font-size:11px" onclick="setChat('¿Cuánto ha invertido cada inversionista?')">Inversiones</button>
-      <button class="btn" style="font-size:11px" onclick="setChat('¿Cuánto se vendió hoy?')">Ventas de hoy</button>
-      <button class="btn" style="font-size:11px" onclick="setChat('Muestra un resumen del negocio')">Resumen general</button>
-    </div>
-  </div>
-</div>
 
 <!-- ADMIN PANEL -->
 <div id="sec-admin" class="sec">
@@ -733,13 +688,8 @@ function startListeners(){
       const d=snap.data();
       S.nombre=d.nombre||S.nombre;
       if(d.inv)S.inv=d.inv;
-      if(d.claudeKey)claudeApiKey=d.claudeKey;
       const el=document.getElementById('bar-title');if(el)el.textContent=S.nombre;
       const cn=document.getElementById('cfg-nombre');if(cn&&document.activeElement!==cn)cn.value=S.nombre;
-      // Update key field in config (only show last 4 chars for security)
-      const kf=document.getElementById('cfg-claude-key-status');
-      if(kf)kf.textContent=claudeApiKey?'API key guardada ✓ (termina en ...'+claudeApiKey.slice(-4)+')':'Sin configurar';
-      if(kf)kf.style.color=claudeApiKey?'#1D9E75':'#E24B4A';
     }
     setSyncStatus('ok');renderAll();
   },()=>setSyncStatus('err'));
@@ -755,23 +705,7 @@ async function fbSet(colFn,id,data){setSyncStatus('sync');await setDoc(colFn(id)
 async function fbDel(colFn,id){setSyncStatus('sync');await deleteDoc(colFn(id));setSyncStatus('ok');}
 window.saveConfig=async function(){
   const payload={nombre:S.nombre,inv:{...S.inv}};
-  if(claudeApiKey)payload.claudeKey=claudeApiKey;
   await fbSet(()=>doc(db,'bar','config'),'config',payload);
-}
-window.deleteClaudeKey=async function(){
-  if(!confirm('¿Eliminar la API key del asistente?'))return;
-  claudeApiKey='';
-  await window.saveConfig();
-  alert('API key eliminada.');
-};
-window.saveClaudeKey=async function(){
-  const val=document.getElementById('cfg-claude-key-input')?.value.trim();
-  if(!val)return alert('Ingresa una API key válida');
-  if(!val.startsWith('sk-ant-'))return alert('La key debe empezar con sk-ant-');
-  claudeApiKey=val;
-  await window.saveConfig();
-  document.getElementById('cfg-claude-key-input').value='';
-  alert('API key guardada correctamente en Firebase');
 };
 window.updateNombre=function(v){S.nombre=v;document.getElementById('bar-title').textContent=v;window.saveConfig();}
 window.updateInv=function(k,v){S.inv[k]=v;clearTimeout(window._invTimer);window._invTimer=setTimeout(()=>window.saveConfig(),800);}
@@ -884,6 +818,16 @@ window.addToOrder=function(prod){
 window.changeQty=function(idx,delta){order[idx].qty+=delta;if(order[idx].qty<=0)order.splice(idx,1);renderOrder();};
 window.removeItem=function(idx){order.splice(idx,1);renderOrder();};
 window.clearOrder=function(){order=[];renderOrder();};
+window.addCustomAmount=function(){
+  if(!activeUser){openLogin({_cb:addCustomAmount});return;}
+  const price=parseFloat(document.getElementById('custom-price').value)||0;
+  if(price<=0)return alert('Ingresa un monto mayor a 0');
+  const name=(document.getElementById('custom-name').value.trim())||'Monto personalizado';
+  order.push({id:'custom_'+Date.now(),name,cat:'Otro',origPrice:price,price,discount:0,qty:1});
+  document.getElementById('custom-price').value='';
+  document.getElementById('custom-name').value='';
+  renderOrder();
+};
 
 window.openDiscModal=function(idx){
   discIdx=idx;const item=order[idx];
@@ -995,6 +939,8 @@ window.confirmSale=async function(){
     items:order.map(i=>({...i})),subtotal:orderSubtotal(),descuento:orderDiscount(),
     total:tot,ef:parseFloat(ef.toFixed(2)),tar:parseFloat(tar.toFixed(2)),mp:payMethod};
   await fbSet(COL.ventaDoc,id,venta);
+  // Imprimir ticket y abrir caja
+  printTicketAndOpenDrawer(venta);
   if(activeTurno){
     activeTurno.ventaIds=activeTurno.ventaIds||[];activeTurno.ventaIds.push(id);
     activeTurno.totalVentas=parseFloat((activeTurno.totalVentas+tot).toFixed(2));
@@ -1570,125 +1516,135 @@ window.runImport=async function(){
   renderAll();
 };
 
-// ── ASISTENTE IA ──
-let claudeApiKey='';
-let chatHistory=[];
+// ── IMPRESORA TÉRMICA BLUETOOTH (Aerion 58mm) + CAJA REGISTRADORA ──
+let printerDevice=null,printerServer=null,printerChar=null;
+const PRINTER_SERVICE='000018f0-0000-1000-8000-00805f9b34fb';
+const PRINTER_CHAR  ='00002af1-0000-1000-8000-00805f9b34fb';
 
-window.setChat=function(text){
-  document.getElementById('chat-input').value=text;
-  document.getElementById('chat-input').focus();
-};
+// Códigos ESC/POS para la Aerion 58mm
+function escInit(){return [0x1B,0x40];}
+function escCenter(){return [0x1B,0x61,0x01];}
+function escLeft(){return [0x1B,0x61,0x00];}
+function escBold(on){return [0x1B,0x45,on?0x01:0x00];}
+function escSize(w,h){return [0x1D,0x21,((w-1)<<4)|(h-1)];}
+function escFeed(n){return [0x1B,0x64,n];}
+function escCut(){return [0x1D,0x56,0x42,0x00];}
+// Pulso caja registradora: ESC p pin duration1 duration2
+function escCashDrawer(){return [0x1B,0x70,0x00,0x3C,0x3C];}
 
-function addMsg(role,html){
-  const wrap=document.getElementById('chat-messages');
-  const isUser=role==='user';
-  const div=document.createElement('div');
-  div.style.cssText=`align-self:${isUser?'flex-end':'flex-start'};max-width:85%`;
-  div.innerHTML=`
-    <div style="background:${isUser?'#2C2C2A':'#f5f4f0'};color:${isUser?'#fff':'#1a1a1a'};border-radius:${isUser?'12px 12px 4px 12px':'12px 12px 12px 4px'};padding:10px 14px;font-size:13px;line-height:1.5">${html}</div>
-    <div style="font-size:10px;color:#888;margin-top:4px;text-align:${isUser?'right':'left'};padding:0 4px">${isUser?'Tú':'Asistente'}</div>`;
-  wrap.appendChild(div);
-  wrap.scrollTop=wrap.scrollHeight;
-  return div;
-}
-
-function buildContext(){
-  const today=new Date().toISOString().split('T')[0];
-  const tv=S.ventas.reduce((s,v)=>s+(v.total||0),0);
-  const tg=S.gastos.reduce((s,g)=>s+g.m,0);
-  const inv={inv1:0,inv2:0,inv3:0};
-  S.aportaciones.forEach(a=>{inv[a.i]=(inv[a.i]||0)+a.m;});
-  const gastosRecientes=S.gastos.slice(0,10).map(g=>`${g.f}: ${g.d} $${g.m} (${g.i==='caja'?'Caja':S.inv[g.i]})`).join('\n');
-  const ventasRecientes=S.ventas.slice(0,5).map(v=>`${v.f}: $${v.total} (${v.mp})`).join('\n');
-  return `Eres el asistente contable del bar "${S.nombre}". Hoy es ${today}.
-
-ESTADO ACTUAL DEL NEGOCIO:
-- Total ventas: $${tv.toFixed(2)}
-- Total gastos: $${tg.toFixed(2)}
-- Utilidad: $${(tv-tg).toFixed(2)}
-- Inversionistas: ${S.inv.inv1} (inv1), ${S.inv.inv2} (inv2), ${S.inv.inv3} (inv3)
-- Aportado: ${S.inv.inv1}=$${inv.inv1}, ${S.inv.inv2}=$${inv.inv2}, ${S.inv.inv3}=$${inv.inv3}
-
-ÚLTIMOS GASTOS:
-${gastosRecientes||'Ninguno'}
-
-ÚLTIMAS VENTAS:
-${ventasRecientes||'Ninguna'}
-
-INSTRUCCIONES:
-Cuando el usuario quiera registrar un gasto, venta o aportación, responde con un JSON de acción ADEMÁS de tu mensaje. Formato:
-- Para gasto: {"action":"gasto","desc":"descripción","monto":000,"fecha":"YYYY-MM-DD","cat":"categoría","inv":"inv1|inv2|inv3|caja"}
-- Para venta: {"action":"venta","total":000,"fecha":"YYYY-MM-DD","mp":"efectivo|tarjeta|transferencia"}
-- Para aportación: {"action":"aport","inv":"inv1|inv2|inv3","monto":000,"fecha":"YYYY-MM-DD","concepto":"texto"}
-
-Categorías válidas: "Insumos / inventario", "Renta", "Servicios (luz, agua...)", "Sueldos", "Mantenimiento", "Marketing", "Licencias / permisos", "Otro"
-
-Si la fecha no se especifica usa hoy (${today}). Si dicen "ayer" resta 1 día, etc.
-Responde siempre en español, de forma breve y amigable. Si registras algo, confirma qué registraste.
-Si el usuario hace una pregunta sin intención de registrar nada, solo responde con texto normal sin JSON.
-El JSON de acción debe ir al FINAL del mensaje entre ⟦ y ⟧ si hay acción.`;
-}
-
-window.sendChat=async function(){
-  const input=document.getElementById('chat-input');
-  const text=input.value.trim();
-  if(!text)return;
-
-  if(!claudeApiKey){
-    addMsg('assistant','⚠️ No hay API key configurada. Ve a <strong>Config → API del Asistente</strong> y guarda tu key de Anthropic.');
-    return;
+function textBytes(str){
+  // Encode latin-1 compatible chars for 58mm printer
+  const arr=[];
+  for(let i=0;i<str.length;i++){
+    const c=str.charCodeAt(i);
+    if(c<256)arr.push(c);
+    else arr.push(63); // '?' fallback
   }
+  arr.push(0x0A); // newline
+  return arr;
+}
 
-  input.value='';input.style.height='42px';
-  addMsg('user',text.replace(/</g,'&lt;'));
-  chatHistory.push({role:'user',content:text});
+function buildTicketBytes(venta){
+  const lines=[];
+  const line=(txt,opts={})=>{
+    if(opts.center)lines.push(...escCenter());else lines.push(...escLeft());
+    if(opts.bold)lines.push(...escBold(true));
+    if(opts.big)lines.push(...escSize(2,2));
+    lines.push(...textBytes(txt));
+    if(opts.big)lines.push(...escSize(1,1));
+    if(opts.bold)lines.push(...escBold(false));
+  };
+  const pad=(l,r,w)=>{const s=l+r;if(s.length>=w)return s;return l+' '.repeat(w-s.length)+r;};
 
-  const btn=document.getElementById('btn-send');
-  btn.disabled=true;btn.textContent='...';
-  const thinkingDiv=addMsg('assistant','<span style="color:#888">Pensando...</span>');
+  lines.push(...escInit());
+  line('================================');
+  line(S.nombre||'Portal Club VG',{center:true,bold:true,big:true});
+  line('================================');
+  line(fd(venta.f)+' '+venta.hora,{center:true});
+  line('Cajero: '+(venta.uname||''),{center:true});
+  line('--------------------------------');
+  (venta.items||[]).forEach(it=>{
+    const subtot=fmt(it.price*it.qty).replace('$','');
+    line(pad(it.name.substring(0,20),'',22));
+    if(it.discount>0){
+      line('  Precio orig: '+fmt(it.origPrice).replace('$',''));
+      line('  Desc: -'+fmt(it.discount).replace('$',''));
+    }
+    line(pad('  x'+it.qty+' @ '+fmt(it.price).replace('$',''),subtot,32));
+  });
+  line('--------------------------------');
+  if(venta.descuento>0){
+    line(pad('Subtotal:',fmt(venta.subtotal).replace('$',''),32));
+    line(pad('Descuentos:','-'+fmt(venta.descuento).replace('$',''),32));
+  }
+  line(pad('TOTAL:',fmt(venta.total).replace('$',''),32),{bold:true});
+  line('--------------------------------');
+  line(pad('Método:',venta.mp||'',32));
+  if(venta.ef>0) line(pad('Efectivo:',fmt(venta.ef).replace('$',''),32));
+  if(venta.tar>0)line(pad('Tarjeta:',fmt(venta.tar).replace('$',''),32));
+  line('--------------------------------');
+  line('Gracias por su visita!',{center:true});
+  line('================================');
+  lines.push(...escFeed(4));
+  lines.push(...escCut());
+  return new Uint8Array(lines);
+}
 
+async function connectPrinter(){
   try{
-    const res=await fetch('https://api.anthropic.com/v1/messages',{
-      method:'POST',
-      headers:{'Content-Type':'application/json','x-api-key':claudeApiKey,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
-      body:JSON.stringify({
-        model:'claude-sonnet-4-20250514',
-        max_tokens:600,
-        system:buildContext(),
-        messages:chatHistory.slice(-10)
-      })
+    const dev=await navigator.bluetooth.requestDevice({
+      filters:[{services:[PRINTER_SERVICE]}],
+      optionalServices:[PRINTER_SERVICE]
     });
-    const data=await res.json();
-    if(data.error){thinkingDiv.querySelector('div').innerHTML='Error: '+data.error.message;btn.disabled=false;btn.textContent='Enviar';return;}
-    const fullText=data.content?.[0]?.text||'No pude procesar eso.';
-    const actionMatch=fullText.match(/⟦({.*?})⟧/s);
-    let displayText=fullText.replace(/⟦.*?⟧/s,'').trim();
-    displayText=displayText.replace(/</g,'&lt;').replace(/\n/g,'<br>');
-    thinkingDiv.querySelector('div').innerHTML=displayText;
-    chatHistory.push({role:'assistant',content:fullText});
-    if(actionMatch){try{await executeAction(JSON.parse(actionMatch[1]));}catch(e){console.error('Action parse error',e);}}
+    printerDevice=dev;
+    printerServer=await dev.gatt.connect();
+    const svc=await printerServer.getPrimaryService(PRINTER_SERVICE);
+    printerChar=await svc.getCharacteristic(PRINTER_CHAR);
+    return true;
   }catch(e){
-    thinkingDiv.querySelector('div').innerHTML='Error al conectar. Verifica tu conexión.';
-    console.error(e);
-  }
-  btn.disabled=false;btn.textContent='Enviar';
-};
-
-async function executeAction(a){
-  const id=newId()+'_ai';
-  const today=new Date().toISOString().split('T')[0];
-  const fecha=a.fecha||today;
-  if(a.action==='gasto'){
-    await fbSet(COL.gastoDoc,id,{id,f:fecha,d:a.desc||'Sin descripción',c:a.cat||'Otro',i:a.inv||'caja',m:parseFloat(a.monto)||0});
-  } else if(a.action==='venta'){
-    const tot=parseFloat(a.total)||0;
-    const ef=a.mp==='tarjeta'||a.mp==='transferencia'?0:tot;
-    const tar=a.mp==='tarjeta'||a.mp==='transferencia'?tot:0;
-    await fbSet(COL.ventaDoc,id,{id,f:fecha,hora:new Date().toTimeString().slice(0,5),uname:'Asistente IA',items:[{name:'Venta registrada por asistente',qty:1,price:tot,origPrice:tot,discount:0,cat:'Otro'}],subtotal:tot,descuento:0,total:tot,ef,tar,mp:a.mp||'efectivo'});
-  } else if(a.action==='aport'){
-    await fbSet(COL.aportDoc,id,{id,f:fecha,i:a.inv||'inv1',c:a.concepto||'Aportación',m:parseFloat(a.monto)||0});
+    console.warn('Printer connect error:',e);
+    return false;
   }
 }
+
+async function ensurePrinterConnected(){
+  if(printerChar&&printerDevice?.gatt?.connected)return true;
+  return await connectPrinter();
+}
+
+async function sendToPrinter(bytes){
+  if(!await ensurePrinterConnected()){
+    console.warn('No se pudo conectar a la impresora');
+    return false;
+  }
+  // Send in 512-byte chunks
+  const CHUNK=512;
+  for(let i=0;i<bytes.length;i+=CHUNK){
+    await printerChar.writeValue(bytes.slice(i,i+CHUNK));
+    await new Promise(r=>setTimeout(r,30));
+  }
+  return true;
+}
+
+async function printTicketAndOpenDrawer(venta){
+  try{
+    const bytes=buildTicketBytes(venta);
+    // Prepend cash drawer pulse before ticket
+    const drawerPulse=new Uint8Array(escCashDrawer());
+    const combined=new Uint8Array(drawerPulse.length+bytes.length);
+    combined.set(drawerPulse,0);
+    combined.set(bytes,drawerPulse.length);
+    await sendToPrinter(combined);
+  }catch(e){
+    console.error('Print error:',e);
+  }
+}
+
+// Botón manual para conectar impresora desde la barra superior (opcional)
+window.connectPrinterManual=async function(){
+  const ok=await connectPrinter();
+  alert(ok?'Impresora conectada correctamente ✓':'No se pudo conectar. Verifica que el Bluetooth esté activado y la impresora encendida.');
+};
 
 // ── RENDER ALL ──
 function renderAll(){
