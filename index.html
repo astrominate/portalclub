@@ -1517,11 +1517,29 @@ window.runImport=async function(){
 };
 
 // ── IMPRESORA TÉRMICA BLUETOOTH (Aerion 58mm) + CAJA REGISTRADORA ──
-let printerDevice=null,printerServer=null,printerChar=null;
-const PRINTER_SERVICE='000018f0-0000-1000-8000-00805f9b34fb';
-const PRINTER_CHAR  ='00002af1-0000-1000-8000-00805f9b34fb';
+// Soporta: Android/Chrome (Web Bluetooth), Windows (Web Bluetooth), iOS (fallback texto)
 
-// Códigos ESC/POS para la Aerion 58mm
+let printerDevice=null,printerServer=null,printerChar=null,printerConnected=false;
+let lastVentaForPrint=null;
+
+// UUIDs comunes para impresoras térmicas BT (prueba múltiples)
+const PRINTER_PROFILES=[
+  {service:'000018f0-0000-1000-8000-00805f9b34fb',char:'00002af1-0000-1000-8000-00805f9b34fb',name:'Perfil SPP1 (Aerion/Zjiang)'},
+  {service:'e7810a71-73ae-499d-8c15-faa9aef0c3f2',char:'bef8d6c9-9c21-4c9e-b632-bd58c1009f9f',name:'Perfil BLE Printer'},
+  {service:'49535343-fe7d-4ae5-8fa9-9fafd205e455',char:'49535343-8841-43f4-a8d4-ecbe34729bb3',name:'Perfil ISSC'},
+];
+
+// Detección de plataforma
+function getPlatform(){
+  const ua=navigator.userAgent||'';
+  if(/iPad|iPhone|iPod/.test(ua)&&!window.MSStream)return'ios';
+  if(/Android/.test(ua))return'android';
+  if(/Windows/.test(ua))return'windows';
+  return'other';
+}
+function hasWebBluetooth(){return!!(navigator.bluetooth);}
+
+// ── ESC/POS helpers ──
 function escInit(){return [0x1B,0x40];}
 function escCenter(){return [0x1B,0x61,0x01];}
 function escLeft(){return [0x1B,0x61,0x00];}
@@ -1529,19 +1547,58 @@ function escBold(on){return [0x1B,0x45,on?0x01:0x00];}
 function escSize(w,h){return [0x1D,0x21,((w-1)<<4)|(h-1)];}
 function escFeed(n){return [0x1B,0x64,n];}
 function escCut(){return [0x1D,0x56,0x42,0x00];}
-// Pulso caja registradora: ESC p pin duration1 duration2
 function escCashDrawer(){return [0x1B,0x70,0x00,0x3C,0x3C];}
 
 function textBytes(str){
-  // Encode latin-1 compatible chars for 58mm printer
   const arr=[];
   for(let i=0;i<str.length;i++){
     const c=str.charCodeAt(i);
     if(c<256)arr.push(c);
-    else arr.push(63); // '?' fallback
+    else{
+      // map common spanish chars
+      const map={'á':0xE1,'é':0xE9,'í':0xED,'ó':0xF3,'ú':0xFA,'ñ':0xF1,'ü':0xFC,'Á':0xC1,'É':0xC9,'Í':0xCD,'Ó':0xD3,'Ú':0xDA,'Ñ':0xD1,'¡':0xA1,'¿':0xBF};
+      arr.push(map[str[i]]||63);
+    }
   }
-  arr.push(0x0A); // newline
+  arr.push(0x0A);
   return arr;
+}
+
+function buildTicketText(venta){
+  // Texto plano del ticket para iOS/fallback
+  const W=32;
+  const pad=(l,r,w)=>{const s=l+r;return s.length>=w?s:l+' '.repeat(w-s.length)+r;};
+  const center=(t,w)=>{const sp=Math.max(0,Math.floor((w-t.length)/2));return ' '.repeat(sp)+t;};
+  let t='';
+  t+='================================\n';
+  t+=center(S.nombre||'Portal Club VG',W)+'\n';
+  t+='================================\n';
+  t+=center(fd(venta.f)+' '+venta.hora,W)+'\n';
+  t+=center('Cajero: '+(venta.uname||''),W)+'\n';
+  t+='--------------------------------\n';
+  (venta.items||[]).forEach(it=>{
+    const subtot=(it.price*it.qty).toFixed(2);
+    t+=it.name.substring(0,W)+'\n';
+    if(it.discount>0){
+      t+='  Precio orig: '+it.origPrice.toFixed(2)+'\n';
+      t+='  Desc: -'+it.discount.toFixed(2)+'\n';
+    }
+    t+=pad('  x'+it.qty+' @ $'+it.price.toFixed(2),'$'+subtot,W)+'\n';
+  });
+  t+='--------------------------------\n';
+  if(venta.descuento>0){
+    t+=pad('Subtotal:','$'+venta.subtotal.toFixed(2),W)+'\n';
+    t+=pad('Descuentos:','-$'+venta.descuento.toFixed(2),W)+'\n';
+  }
+  t+=pad('TOTAL:','$'+venta.total.toFixed(2),W)+'\n';
+  t+='--------------------------------\n';
+  t+=pad('Metodo:',venta.mp||'',W)+'\n';
+  if(venta.ef>0)t+=pad('Efectivo:','$'+venta.ef.toFixed(2),W)+'\n';
+  if(venta.tar>0)t+=pad('Tarjeta:','$'+venta.tar.toFixed(2),W)+'\n';
+  t+='--------------------------------\n';
+  t+=center('Gracias por su visita!',W)+'\n';
+  t+='================================\n';
+  return t;
 }
 
 function buildTicketBytes(venta){
@@ -1554,8 +1611,8 @@ function buildTicketBytes(venta){
     if(opts.big)lines.push(...escSize(1,1));
     if(opts.bold)lines.push(...escBold(false));
   };
-  const pad=(l,r,w)=>{const s=l+r;if(s.length>=w)return s;return l+' '.repeat(w-s.length)+r;};
-
+  const W=32;
+  const pad=(l,r,w)=>{const s=l+r;return s.length>=w?s:l+' '.repeat(w-s.length)+r;};
   lines.push(...escInit());
   line('================================');
   line(S.nombre||'Portal Club VG',{center:true,bold:true,big:true});
@@ -1564,24 +1621,21 @@ function buildTicketBytes(venta){
   line('Cajero: '+(venta.uname||''),{center:true});
   line('--------------------------------');
   (venta.items||[]).forEach(it=>{
-    const subtot=fmt(it.price*it.qty).replace('$','');
-    line(pad(it.name.substring(0,20),'',22));
-    if(it.discount>0){
-      line('  Precio orig: '+fmt(it.origPrice).replace('$',''));
-      line('  Desc: -'+fmt(it.discount).replace('$',''));
-    }
-    line(pad('  x'+it.qty+' @ '+fmt(it.price).replace('$',''),subtot,32));
+    const subtot=(it.price*it.qty).toFixed(2);
+    line(it.name.substring(0,W));
+    if(it.discount>0){line('  Precio orig: $'+it.origPrice.toFixed(2));line('  Desc: -$'+it.discount.toFixed(2));}
+    line(pad('  x'+it.qty+' @ $'+it.price.toFixed(2),'$'+subtot,W));
   });
   line('--------------------------------');
   if(venta.descuento>0){
-    line(pad('Subtotal:',fmt(venta.subtotal).replace('$',''),32));
-    line(pad('Descuentos:','-'+fmt(venta.descuento).replace('$',''),32));
+    line(pad('Subtotal:','$'+venta.subtotal.toFixed(2),W));
+    line(pad('Descuentos:','-$'+venta.descuento.toFixed(2),W));
   }
-  line(pad('TOTAL:',fmt(venta.total).replace('$',''),32),{bold:true});
+  line(pad('TOTAL:','$'+venta.total.toFixed(2),W),{bold:true});
   line('--------------------------------');
-  line(pad('Método:',venta.mp||'',32));
-  if(venta.ef>0) line(pad('Efectivo:',fmt(venta.ef).replace('$',''),32));
-  if(venta.tar>0)line(pad('Tarjeta:',fmt(venta.tar).replace('$',''),32));
+  line(pad('Metodo:',venta.mp||'',W));
+  if(venta.ef>0)line(pad('Efectivo:','$'+venta.ef.toFixed(2),W));
+  if(venta.tar>0)line(pad('Tarjeta:','$'+venta.tar.toFixed(2),W));
   line('--------------------------------');
   line('Gracias por su visita!',{center:true});
   line('================================');
@@ -1590,61 +1644,202 @@ function buildTicketBytes(venta){
   return new Uint8Array(lines);
 }
 
-async function connectPrinter(){
+// ── Conectar Web Bluetooth (Android/Windows/Chrome) ──
+async function connectWebBluetooth(){
+  // Intenta con todos los perfiles conocidos
+  const serviceUuids=PRINTER_PROFILES.map(p=>p.service);
   try{
     const dev=await navigator.bluetooth.requestDevice({
-      filters:[{services:[PRINTER_SERVICE]}],
-      optionalServices:[PRINTER_SERVICE]
+      acceptAllDevices:true,
+      optionalServices:serviceUuids
     });
     printerDevice=dev;
     printerServer=await dev.gatt.connect();
-    const svc=await printerServer.getPrimaryService(PRINTER_SERVICE);
-    printerChar=await svc.getCharacteristic(PRINTER_CHAR);
+    // Intenta cada perfil hasta que uno funcione
+    for(const prof of PRINTER_PROFILES){
+      try{
+        const svc=await printerServer.getPrimaryService(prof.service);
+        printerChar=await svc.getCharacteristic(prof.char);
+        printerConnected=true;
+        updatePrinterBtn(true,dev.name||'Impresora');
+        dev.addEventListener('gattserverdisconnected',()=>{printerConnected=false;printerChar=null;updatePrinterBtn(false,'');});
+        return{ok:true,name:dev.name||'Impresora',profile:prof.name};
+      }catch(e){/* try next profile */}
+    }
+    // Si ningún perfil encajó, trata de obtener todos los servicios disponibles
+    printerConnected=false;
+    return{ok:false,err:'No se encontró un servicio de impresión compatible en el dispositivo.'};
+  }catch(e){
+    if(e.name==='NotFoundError'||e.name==='AbortError'){return{ok:false,err:'Búsqueda cancelada o no se encontró la impresora.'};}
+    return{ok:false,err:e.message||'Error de conexión Bluetooth'};
+  }
+}
+
+async function sendToPrinterBLE(bytes){
+  if(!printerConnected||!printerChar){return false;}
+  try{
+    const CHUNK=512;
+    for(let i=0;i<bytes.length;i+=CHUNK){
+      await printerChar.writeValueWithoutResponse(bytes.slice(i,i+CHUNK)).catch(()=>
+        printerChar.writeValue(bytes.slice(i,i+CHUNK))
+      );
+      await new Promise(r=>setTimeout(r,40));
+    }
     return true;
   }catch(e){
-    console.warn('Printer connect error:',e);
+    console.error('BLE send error:',e);
+    printerConnected=false;
+    updatePrinterBtn(false,'');
     return false;
   }
 }
 
-async function ensurePrinterConnected(){
-  if(printerChar&&printerDevice?.gatt?.connected)return true;
-  return await connectPrinter();
+// ── Fallback iOS: muestra ticket en pantalla para copiar / usar app ──
+function showIosTicketModal(venta){
+  const text=buildTicketText(venta);
+  // Elimina modal previo si existe
+  const prev=document.getElementById('ios-ticket-modal');if(prev)prev.remove();
+  const overlay=document.createElement('div');
+  overlay.id='ios-ticket-modal';
+  overlay.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,0.6);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px';
+  overlay.innerHTML=`
+    <div style="background:#fff;border-radius:14px;padding:20px;width:100%;max-width:400px;max-height:90vh;overflow-y:auto">
+      <div style="font-size:15px;font-weight:500;margin-bottom:4px">🖨 Ticket generado</div>
+      <div style="font-size:11px;color:#888;margin-bottom:12px">iOS no soporta Bluetooth Web. Copia el ticket y pégalo en una app de impresión como <strong>Printooth</strong>, <strong>Bluetooth Print</strong> o <strong>Brother iPrint</strong>.</div>
+      <pre id="ios-ticket-text" style="font-family:monospace;font-size:11px;white-space:pre;background:#f5f4f0;border-radius:8px;padding:10px;margin-bottom:12px;overflow-x:auto">${text}</pre>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button onclick="navigator.clipboard.writeText(document.getElementById('ios-ticket-text').textContent).then(()=>alert('Copiado al portapapeles ✓'))" style="flex:1;padding:10px;background:#2C2C2A;color:#fff;border:none;border-radius:8px;font-size:13px;cursor:pointer">Copiar texto</button>
+        <button onclick="document.getElementById('ios-ticket-modal').remove()" style="flex:1;padding:10px;background:#f5f4f0;color:#1a1a1a;border:0.5px solid #c8c7c0;border-radius:8px;font-size:13px;cursor:pointer">Cerrar</button>
+      </div>
+    </div>`;
+  document.body.appendChild(overlay);
 }
 
-async function sendToPrinter(bytes){
-  if(!await ensurePrinterConnected()){
-    console.warn('No se pudo conectar a la impresora');
-    return false;
+// ── Menú de configuración de impresora ──
+function updatePrinterBtn(connected,name){
+  const btn=document.getElementById('btn-printer');
+  if(!btn)return;
+  if(connected){
+    btn.textContent='🖨 '+name;
+    btn.style.background='#E1F5EE';btn.style.color='#085041';btn.style.borderColor='#9FE1CB';
+  }else{
+    btn.textContent='🖨 Impresora';
+    btn.style.background='';btn.style.color='';btn.style.borderColor='';
   }
-  // Send in 512-byte chunks
-  const CHUNK=512;
-  for(let i=0;i<bytes.length;i+=CHUNK){
-    await printerChar.writeValue(bytes.slice(i,i+CHUNK));
-    await new Promise(r=>setTimeout(r,30));
-  }
-  return true;
 }
 
+function showPrinterMenu(){
+  const prev=document.getElementById('printer-menu-modal');if(prev)prev.remove();
+  const plat=getPlatform();
+  const hasBT=hasWebBluetooth();
+  const overlay=document.createElement('div');
+  overlay.id='printer-menu-modal';
+  overlay.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,0.5);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px';
+
+  const statusHtml=printerConnected
+    ?`<div style="display:flex;align-items:center;gap:8px;padding:10px;background:#E1F5EE;border-radius:8px;margin-bottom:14px"><div style="width:10px;height:10px;border-radius:50%;background:#1D9E75;flex-shrink:0"></div><div><div style="font-size:13px;font-weight:500;color:#085041">Conectada: ${printerDevice?.name||'Impresora'}</div><div style="font-size:11px;color:#0F6E56">Lista para imprimir</div></div></div>`
+    :`<div style="display:flex;align-items:center;gap:8px;padding:10px;background:#FCEBEB;border-radius:8px;margin-bottom:14px"><div style="width:10px;height:10px;border-radius:50%;background:#E24B4A;flex-shrink:0"></div><div style="font-size:13px;color:#791F1F">Sin impresora conectada</div></div>`;
+
+  const iosNote=plat==='ios'?`<div style="padding:10px;background:#FFF8E6;border:0.5px solid #EAD08A;border-radius:8px;font-size:12px;color:#633806;margin-bottom:12px">⚠️ <strong>iPhone/iPad:</strong> Safari no permite Bluetooth directo. Al imprimir se generará el ticket en pantalla para copiarlo y enviarlo a una app como <strong>Printooth</strong> o <strong>Bluetooth Print</strong>.</div>`:'';
+
+  const btNote=!hasBT&&plat!=='ios'?`<div style="padding:10px;background:#FFF8E6;border:0.5px solid #EAD08A;border-radius:8px;font-size:12px;color:#633806;margin-bottom:12px">⚠️ Tu navegador no soporta Web Bluetooth. Usa <strong>Chrome</strong> o <strong>Edge</strong> en Android/Windows.</div>`:'';
+
+  const connectBtn=hasBT&&plat!=='ios'
+    ?`<button onclick="closePrinterMenu();connectWebBluetooth().then(r=>r.ok?showToast('Conectado: '+r.name+' ('+r.profile+')'):showToast(r.err,'err'))" style="width:100%;padding:11px;background:#2C2C2A;color:#fff;border:none;border-radius:8px;font-size:13px;font-weight:500;cursor:pointer;margin-bottom:8px">🔍 Buscar impresoras Bluetooth</button>`
+    :'';
+
+  const disconnectBtn=printerConnected
+    ?`<button onclick="printerDevice?.gatt?.disconnect();printerConnected=false;printerChar=null;updatePrinterBtn(false,'');closePrinterMenu();showToast('Impresora desconectada')" style="width:100%;padding:10px;background:transparent;color:#E24B4A;border:0.5px solid #E24B4A;border-radius:8px;font-size:13px;cursor:pointer;margin-bottom:8px">Desconectar impresora</button>`
+    :'';
+
+  const testBtn=(printerConnected&&plat!=='ios')||plat==='ios'
+    ?`<button onclick="closePrinterMenu();testPrint()" style="width:100%;padding:10px;background:#E6F1FB;color:#0C447C;border:0.5px solid #B5D4F4;border-radius:8px;font-size:13px;cursor:pointer;margin-bottom:8px">Imprimir ticket de prueba</button>`
+    :'';
+
+  overlay.innerHTML=`
+    <div style="background:#fff;border-radius:14px;padding:20px;width:100%;max-width:380px">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px">
+        <div style="font-size:15px;font-weight:500">🖨 Configuración de impresora</div>
+        <button onclick="closePrinterMenu()" style="background:none;border:none;font-size:20px;cursor:pointer;color:#888">×</button>
+      </div>
+      <div style="font-size:11px;color:#888;margin-bottom:12px">Plataforma detectada: <strong>${plat.toUpperCase()}</strong> · Bluetooth Web: <strong>${hasBT?'Disponible':'No disponible'}</strong></div>
+      ${statusHtml}${iosNote}${btNote}
+      ${connectBtn}${disconnectBtn}${testBtn}
+      <div style="font-size:11px;color:#888;margin-top:4px">Compatible con Aerion 58mm y otras impresoras térmicas BLE/SPP</div>
+    </div>`;
+  document.body.appendChild(overlay);
+}
+
+window.closePrinterMenu=function(){const el=document.getElementById('printer-menu-modal');if(el)el.remove();};
+
+// Toast de notificación
+function showToast(msg,type='ok'){
+  const prev=document.getElementById('app-toast');if(prev)prev.remove();
+  const t=document.createElement('div');
+  t.id='app-toast';
+  t.style.cssText=`position:fixed;bottom:24px;left:50%;transform:translateX(-50%);padding:10px 20px;border-radius:10px;font-size:13px;font-weight:500;z-index:10000;background:${type==='err'?'#E24B4A':'#1D9E75'};color:#fff;box-shadow:0 4px 16px rgba(0,0,0,0.2);transition:opacity .3s`;
+  t.textContent=msg;
+  document.body.appendChild(t);
+  setTimeout(()=>{t.style.opacity='0';setTimeout(()=>t.remove(),300);},3000);
+}
+
+// Imprimir ticket de prueba
+window.testPrint=async function(){
+  const dummy={f:new Date().toISOString().split('T')[0],hora:new Date().toTimeString().slice(0,5),uname:activeUser?.n||'Prueba',items:[{name:'Producto de prueba',qty:1,price:100,origPrice:100,discount:0,cat:'Otro'},{name:'Otro item',qty:2,price:50,origPrice:50,discount:0,cat:'Otro'}],subtotal:200,descuento:0,total:200,ef:200,tar:0,mp:'efectivo'};
+  if(getPlatform()==='ios'||!hasWebBluetooth()){showIosTicketModal(dummy);return;}
+  if(!printerConnected){showToast('Conecta primero la impresora','err');showPrinterMenu();return;}
+  await printTicketAndOpenDrawer(dummy);
+  showToast('Ticket de prueba enviado ✓');
+};
+
+// ── Función principal de impresión ──
 async function printTicketAndOpenDrawer(venta){
+  const plat=getPlatform();
+  // iOS: siempre mostrar modal de texto
+  if(plat==='ios'||!hasWebBluetooth()){
+    showIosTicketModal(venta);
+    return;
+  }
+  // Android/Windows: intentar BLE
+  if(!printerConnected){
+    // Intentar reconectar si hay dispositivo previo
+    if(printerDevice){
+      try{
+        printerServer=await printerDevice.gatt.connect();
+        for(const prof of PRINTER_PROFILES){
+          try{
+            const svc=await printerServer.getPrimaryService(prof.service);
+            printerChar=await svc.getCharacteristic(prof.char);
+            printerConnected=true;
+            updatePrinterBtn(true,printerDevice.name||'Impresora');
+            break;
+          }catch(e){}
+        }
+      }catch(e){printerConnected=false;}
+    }
+    if(!printerConnected){
+      // Guardar venta para imprimir después de conectar
+      lastVentaForPrint=venta;
+      showToast('Sin impresora — conecta desde 🖨 Impresora','err');
+      return;
+    }
+  }
   try{
     const bytes=buildTicketBytes(venta);
-    // Prepend cash drawer pulse before ticket
     const drawerPulse=new Uint8Array(escCashDrawer());
     const combined=new Uint8Array(drawerPulse.length+bytes.length);
     combined.set(drawerPulse,0);
     combined.set(bytes,drawerPulse.length);
-    await sendToPrinter(combined);
+    const ok=await sendToPrinterBLE(combined);
+    if(ok)showToast('Ticket impreso ✓');
+    else showToast('Error al imprimir','err');
   }catch(e){
     console.error('Print error:',e);
+    showToast('Error al imprimir','err');
   }
 }
 
-// Botón manual para conectar impresora desde la barra superior (opcional)
-window.connectPrinterManual=async function(){
-  const ok=await connectPrinter();
-  alert(ok?'Impresora conectada correctamente ✓':'No se pudo conectar. Verifica que el Bluetooth esté activado y la impresora encendida.');
-};
+window.connectPrinterManual=function(){showPrinterMenu();};
 
 // ── RENDER ALL ──
 function renderAll(){
